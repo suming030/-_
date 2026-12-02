@@ -29,7 +29,7 @@ async function get(path, params = {}) {
   return body;
 }
 
-export const Api = {
+const RemoteApi = {
   info: () => get("/api/info"),
 
   // 핵심(자동): 실시간 위치 -> 타고 있는 버스·지난 정류장 추측
@@ -67,3 +67,10 @@ export const Api = {
     }),
   getRestroom: (id, stopId) => get(`/api/restrooms/${encodeURIComponent(id)}`, { stopId }),
 };
+
+/* GitHub Pages(서버 없음) 빌드: 같은 함수를 브라우저 안 엔진으로 처리 (npm run build:pages) */
+const STATIC = import.meta.env.VITE_STATIC === "1";
+const local = () => import("./local/engine.js").then((m) => m.Api);
+export const Api = STATIC
+  ? Object.fromEntries(Object.keys(RemoteApi).map((k) => [k, (...args) => local().then((L) => L[k](...args))]))
+  : RemoteApi;
