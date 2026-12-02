@@ -1,0 +1,12 @@
+{
+  "appId": "kr.ac.engdb.restroombus",
+  "appName": "급해요",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

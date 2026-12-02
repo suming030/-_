@@ -1,0 +1,13 @@
+{
+  "source_file": "엔지니어링 DB 기말 전처리 완.xlsx",
+  "converted_at": "2026-11-25T18:11:20",
+  "row_counts": {
+    "bus_route": 718,
+    "bus_stop": 12897,
+    "route_stop": 41688,
+    "restroom": 3812,
+    "restroom_hours": 3812,
+    "restroom_facility": 3812,
+    "restroom_fixture": 2180
+  }
+}
