@@ -246,3 +246,16 @@ python scripts/excel_to_json.py "새 엑셀 경로.xlsx"
 
 `python scripts/make_icons.py` 한 번으로 PWA(`web/public/icons`), iOS(AppIcon), Android(mipmap 전체 + 적응형 아이콘 배경색) 아이콘을 모두 다시 만듭니다.
 디자인은 `web/public/icons/favicon.svg` 와 같습니다 (검정 바탕 + 주황 WC + 흰 화살표). 바꾼 뒤 `npm --prefix web run build` → `npx cap sync`.
+
+## 웹 배포 (GitHub Pages)
+
+주소: **https://suming030.github.io/-_/** (서버 없이 브라우저에서 계산하는 시연판)
+
+- `web/src/local/engine.js` 가 Flask 로직(추천·버스 추측·시연 차량 매칭)을 브라우저에서 그대로 계산한다. 결과는 서버와 같다.
+- 데이터는 빌드할 때 `backend/mock_data/*.json` 을 함께 넣는다 (엑셀이 바뀌면 `excel_to_json.py` → 다시 빌드).
+- 서울시 실시간 버스 API는 서버 버전에서만 동작한다 (키를 브라우저에 넣을 수 없음). 웹판의 '실시간 확인'은 시연 모드 가상 차량.
+- 카카오 콘솔 > JavaScript SDK 도메인에 `https://suming030.github.io` 등록 필요.
+
+다시 배포하기:
+1. `npm --prefix web run build:pages` → `web/dist-pages` 생성
+2. `web/dist-pages` 안의 파일을 `gh-pages` 브랜치에 올린다 (GitHub가 1분 안에 반영)
