@@ -115,9 +115,10 @@ cd web && npm run dev
    - 순환 노선(첫·끝 정류장이 같은 곳)은 끝 다음에 처음 정류장들을 이어 붙임
 2. 후보 정류장마다 반경 500m 화장실 (`ST_Distance_Sphere`) + 필수 시설 필터
 3. 시간 추정
-   - 버스: 정류장 간 **실제 도로 거리**(서울시 노선 경로, 아래 참고) ÷ 20km/h + 중간 정류장당 정차 20초
-     (경로 파일이 없거나 맞지 않는 구간은 직선거리 × 1.25 도로 보정)
-   - 도보: 직선거리 × 1.3(우회 보정) ÷ 4km/h
+   - 버스: 정류장 간 **실제 도로 거리**(`route_stop.road_dist_m`, 서울시 노선정보조회 API) ÷ **실측 운행 속도 13.5km/h**
+     (서울시 실시간 버스 위치로 잰 정차·신호 포함 속도. 도로 거리가 없는 구간만 직선거리 × 1.25)
+   - 도보: 직선거리 × **1.44**(T map 보행 경로 300쌍으로 잰 우회 계수) ÷ 4km/h
+   - 웹·SQL(Q8, `sp_recommend_stop`)·분석(`analysis/simulation.py`)이 모두 같은 식
 4. 운영시간 판정: 운영 중 / 운영 종료(제외) / 확인 필요(보완값일 수 있음) / 미확인
 5. **총 예상시간 최소** 조합 추천 + "운영시간이 확인된 곳 중 최적"도 따로 제시
 
@@ -277,11 +278,25 @@ python scripts/excel_to_sql.py "새 엑셀 경로.xlsx"     # -> sql/restroom_bu
    python scripts/fetch_route_paths.py            # 없는 노선만 받기
    python scripts/fetch_route_paths.py --force    # 전부 다시 받기
    ```
-   → `backend/route_paths/<노선ID>.json` 저장 (경로 좌표 + 정류장별 도로 거리). DB 테이블이 아니라 화면·계산용 보조 파일입니다.
-3. GitHub Pages 빌드(`npm run build:pages`)가 이 파일들을 `data/route_paths/`로 함께 넣습니다.
+   → `backend/route_paths/<노선ID>.json` 저장 (경로 좌표 + 정류장별 도로 거리)
+3. `python scripts/excel_to_json.py` / `python scripts/excel_to_sql.py` 를 다시 실행하면
+   정류장 간 도로 거리가 `route_stop.road_dist_m` 열로 들어갑니다 (노선ID·순번·정류장ID가 API와 같은 구간만, 약 98.7%).
+4. GitHub Pages 빌드(`npm run build:pages`)가 경로 파일을 `data/route_paths/`로 함께 넣습니다 (지도 그리기용).
 
-- 경로 좌표가 노선 일부만 있는 노선(공항·경기 경유 일부)은 맞지 않는 구간만 직선 추정으로 대신합니다.
-- SQL(`03_queries.sql`)과 분석 시뮬레이션은 DB만으로 계산하므로 여전히 직선거리 × 1.25를 씁니다.
+- 맞지 않는 구간(공항·경기 경유 노선 일부)은 NULL → 직선거리 × 1.25로 대신합니다.
+
+## 실측값 (버스 운행 속도 · 도보 우회 계수)
+
+가정값 대신 실제로 잰 값을 씁니다. 다시 재려면:
+
+```
+python scripts/measure_bus_speed.py --routes 50 --interval 180 --minutes 30   # 서울시 실시간 버스 위치 (data/bus_speed/)
+python scripts/measure_walk_detour.py --pairs 300                             # T map 보행 경로 (data/walk_detour/)
+```
+
+- 버스: 같은 버스의 두 위치 사이 도로 거리 ÷ 걸린 시간 = 정차·신호 대기 포함 운행 속도 (2026-12-07 19:21~19:38, 노선 44개, 1,178회 관측 → 13.5km/h)
+- 도보: T map 보행 경로 거리 ÷ 직선거리 (정류장-반경 500m 화장실 300쌍 → 1.44)
+- 값을 바꾸면 `backend/recommend.py`, `web/src/local/engine.js`, `analysis/simulation.py`, `sql/03_queries.sql`, `sql/04_tests.sql` 의 상수를 함께 바꿉니다.
 
 ## 앱 아이콘
 

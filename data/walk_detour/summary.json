@@ -1,0 +1,13 @@
+{
+  "pairs": 300,
+  "detour_factor": 1.443,
+  "detour_median": 1.348,
+  "detour_p10_p90": [
+    1.091,
+    1.874
+  ],
+  "mean_straight_m": 325,
+  "mean_route_m": 470,
+  "tmap_walk_kmh": 4.38,
+  "note": "정류장-반경 500m 화장실 무작위 쌍의 T map 보행자 경로 거리 ÷ 직선거리"
+}

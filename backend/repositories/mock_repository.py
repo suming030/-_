@@ -154,7 +154,8 @@ class MockRepository:
             s = self.stop_by_id.get(str(rs["stop_id"]))
             if s is None:
                 continue
-            out.append({"stop_sequence": rs["stop_sequence"], **fmt.format_bus_stop(s)})
+            out.append({"stop_sequence": rs["stop_sequence"], **fmt.format_bus_stop(s),
+                        "road_dist_m": rs.get("road_dist_m")})
         return out
 
     # ── 화장실 ─────────────────────────────────────────────────

@@ -202,7 +202,7 @@ function routeStops(db, rid) {
   const out = [];
   for (const rs of db.stopsByRoute.get(rid) || []) {
     const s = db.stopById.get(String(rs.stop_id));
-    if (s) out.push({ stop_sequence: rs.stop_sequence, ...formatBusStop(s) });
+    if (s) out.push({ stop_sequence: rs.stop_sequence, ...formatBusStop(s), road_dist_m: rs.road_dist_m ?? null });
   }
   db.routeCache.set(rid, out);
   return out;
@@ -249,12 +249,14 @@ function getRestroom(db, id, stop) {
 }
 
 /* ── 추천 (recommend.py) ───────────────────────────────────── */
-const BUS_SPEED_KMH = 20, BUS_DWELL_SEC = 20, BUS_ROAD_FACTOR = 1.25;
-const WALK_SPEED_KMH = 4, WALK_DETOUR_FACTOR = 1.3, CIRCULAR_GAP_M = 300;
-const NOTE = "버스 이동시간은 정류장 간 거리로 추정한 값이고, 도보시간은 직선거리에 우회 보정을 곱한 추정치입니다. 실시간 버스 위치·도보 경로를 반영하지 않으므로 실제 도착시간과 다를 수 있습니다.";
-const NOTE_REALTIME = "버스 이동시간은 타고 있는 차량의 도착예정시간입니다(정보가 없는 정류장은 추정치). 도보시간은 직선거리에 우회 보정을 곱한 추정치라 실제와 다를 수 있습니다.";
+// 버스 속도: 서울시 실시간 버스 위치로 잰 운행 속도(정차·신호 포함), 노선 44개 1,178회 관측, 2026-12-07 19:21~19:38 (data/bus_speed)
+// 도보 우회: T map 보행 경로 ÷ 직선거리, 정류장-화장실 300쌍 실측 (data/walk_detour)
+const BUS_SPEED_KMH = 13.5, BUS_DWELL_SEC = 0, BUS_ROAD_FACTOR = 1.25;
+const WALK_SPEED_KMH = 4, WALK_DETOUR_FACTOR = 1.44, CIRCULAR_GAP_M = 300;
+const NOTE = "버스 이동시간은 정류장 간 거리로 추정한 값이고, 도보시간은 직선거리에 T map 실측 우회 계수를 곱한 추정치입니다. 실시간 버스 위치·도보 경로를 반영하지 않으므로 실제 도착시간과 다를 수 있습니다.";
+const NOTE_REALTIME = "버스 이동시간은 타고 있는 차량의 도착예정시간입니다(정보가 없는 정류장은 추정치). 도보시간은 직선거리에 T map 실측 우회 계수를 곱한 추정치라 실제와 다를 수 있습니다.";
 const NOTE_BUS = "버스 이동시간은 정류장 간 거리로 추정한 값입니다.";
-const NOTE_BUS_ROAD = "버스 이동시간은 정류장 간 실제 도로 거리(서울시 노선 경로)를 평균 속도로 나눈 추정치입니다.";
+const NOTE_BUS_ROAD = "버스 이동시간은 정류장 간 실제 도로 거리(서울시 노선정보)를 서울시 실시간 버스 위치로 잰 평균 운행 속도로 나눈 값입니다.";
 
 /* ── 버스 노선 실제 도로 경로 (backend/route_geometry.py 와 같음) ──
    scripts/fetch_route_paths.py 로 받은 data/route_paths/<노선ID>.json 을 노선별로 한 번만 받는다. */
@@ -290,13 +292,6 @@ function routeGeometry(data, stops) {
   const sectOf = (seq) => (data.bySeq.get(seq) || [null, null, 0])[2];
   return {
     available: ok.size > 0,
-    sectM(prev, stop) {
-      const seq = stop.stop_sequence;
-      if (!ok.has(seq) || !ok.has(prev.stop_sequence)) return null;
-      if (prev.stop_sequence !== seq - 1 && !(stop.wrapped && seq === 2)) return null;
-      const d = sectOf(seq);
-      return d > 0 ? d : null;
-    },
     segment(prev, stop) {
       const a = idx.get(prev.stop_sequence), b = idx.get(stop.stop_sequence);
       if (a == null || b == null) return null;
@@ -373,8 +368,8 @@ function recommend(db, routeId, fromSeq, { maxStops = 10, radius = 500, filters 
   const busPath = [[current.latitude, current.longitude]];   // 지도에 그릴 버스 길 (현재 정류장부터)
   for (const [stopsAhead, stop] of src) {
     if (stopsAhead > 0) {
-      const sect = geo.sectM(prev, stop);
-      if (sect != null && sect <= distLL(prev, stop) * 5 + 200) { rideM += sect; roadSegments += 1; }
+      const sect = stop.road_dist_m;   // DB: 직전 순번 정류장부터 실제 도로 거리 (없으면 null)
+      if (sect) { rideM += sect; roadSegments += 1; }
       else { rideM += distLL(prev, stop) * BUS_ROAD_FACTOR; roadAll = false; }
       const seg = geo.segment(prev, stop);
       if (seg && seg.length > 1) busPath.push(...seg.slice(1)); else busPath.push([stop.latitude, stop.longitude]);
@@ -452,7 +447,7 @@ function pickBest(result) {
 const TMAP_KEY = (import.meta.env?.VITE_TMAP_APP_KEY || "").trim();
 const TMAP_URL = "https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1&format=json";
 const ROUTE_TOP_STOPS = 4, ROUTE_PER_STOP = 2, ROUTE_TIMEOUT_MS = 4000, ROUTE_CACHE_MAX = 500;
-const NOTE_WALK_ROUTE = "도보시간은 유력 후보만 T map 실제 보행자 경로로 계산했고, 나머지는 직선거리에 우회 보정을 곱한 추정치입니다.";
+const NOTE_WALK_ROUTE = "도보시간은 유력 후보만 T map 실제 보행자 경로로 계산했고, 나머지는 직선거리에 T map 실측 우회 계수를 곱한 추정치입니다.";
 const routeCache = new Map();
 
 function parseTmap(data) {

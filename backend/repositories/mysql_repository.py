@@ -141,12 +141,13 @@ class MySQLRepository:
     def route_stops(self, route_id):
         """노선 경유 정류장 (stop_sequence 순) — route_stop ⋈ bus_stop"""
         rows = self._query("""
-            SELECT rs.stop_sequence, s.stop_id, s.ars_id, s.stop_name, s.latitude, s.longitude
+            SELECT rs.stop_sequence, s.stop_id, s.ars_id, s.stop_name, s.latitude, s.longitude, rs.road_dist_m
             FROM route_stop rs
             JOIN bus_stop s ON s.stop_id = rs.stop_id
             WHERE rs.route_id = %s
             ORDER BY rs.stop_sequence""", (route_id,))
-        return [{"stop_sequence": int(r["stop_sequence"]), **fmt.format_bus_stop(r)} for r in rows]
+        return [{"stop_sequence": int(r["stop_sequence"]), **fmt.format_bus_stop(r),
+                 "road_dist_m": int(r["road_dist_m"]) if r["road_dist_m"] is not None else None} for r in rows]
 
     # ── 화장실 ─────────────────────────────────────────────────
     def nearby_restrooms(self, stop, radius_m, filters):

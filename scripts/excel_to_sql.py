@@ -7,6 +7,8 @@
   1) 데이터베이스 · 테이블 생성 : 기존 팀 스키마 그대로 (테이블 7개, 컬럼명·FK 변경 없음)
                                  + CHECK 제약조건 (값 범위·허용값 검사)
   2) 데이터 입력               : 엑셀 값 그대로 (1,000행씩 묶어서 INSERT)
+                                 + route_stop.road_dist_m: 서울시 노선정보조회 API 의 정류장 간 실제 도로 거리
+                                   (backend/route_paths -> excel_to_json.attach_road_dist)
   3) 뷰 3개                    : 화장실 상세 / 노선별 정류장 / 지금 운영 여부
   4) 입력 확인                 : 테이블별 행 수 = 엑셀 행 수
 
@@ -88,13 +90,15 @@ CREATE TABLE route_stop (
   route_id       VARCHAR(10)       NOT NULL COMMENT '노선 ID',
   stop_sequence  SMALLINT UNSIGNED NOT NULL COMMENT '경유 순번',
   stop_id        VARCHAR(10)       NOT NULL COMMENT '정류장 ID',
+  road_dist_m    SMALLINT UNSIGNED NULL     COMMENT '직전 순번 정류장부터 실제 도로 거리(m), 서울시 노선정보조회 API. 첫 정류장·확인 안 된 구간은 NULL',
   PRIMARY KEY (route_id, stop_sequence),
   INDEX idx_route_stop_stop (stop_id),
   CONSTRAINT fk_route_stop_route FOREIGN KEY (route_id) REFERENCES bus_route (route_id)
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_route_stop_stop  FOREIGN KEY (stop_id)  REFERENCES bus_stop (stop_id)
     ON UPDATE CASCADE ON DELETE RESTRICT,
-  CONSTRAINT chk_route_stop_seq CHECK (stop_sequence >= 1)
+  CONSTRAINT chk_route_stop_seq CHECK (stop_sequence >= 1),
+  CONSTRAINT chk_route_stop_road CHECK (road_dist_m > 0)
 ) ENGINE=InnoDB COMMENT='노선별 경유 정류장';
 
 -- ---------------------------------------------------------
@@ -215,7 +219,7 @@ LEFT JOIN restroom_fixture  x ON x.source_record_id = r.source_record_id;
 --   사용 예: SELECT * FROM v_route_stop_detail WHERE route_id = '100100118' ORDER BY stop_sequence;
 CREATE VIEW v_route_stop_detail AS
 SELECT rs.route_id, br.route_name, rs.stop_sequence,
-       s.stop_id, s.ars_id, s.stop_name, s.latitude, s.longitude
+       s.stop_id, s.ars_id, s.stop_name, s.latitude, s.longitude, rs.road_dist_m
 FROM route_stop rs
 JOIN bus_route br ON br.route_id = rs.route_id
 JOIN bus_stop  s  ON s.stop_id   = rs.stop_id;
