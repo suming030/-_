@@ -118,7 +118,7 @@ export default function App() {
         <div className="scrim" onClick={() => setMenu(false)}>
           <nav className="menu" onClick={(e) => e.stopPropagation()} aria-label="메뉴">
             <div className="menu-head">
-              <b>급해요</b>
+              <b>급할지도</b>
               <button type="button" className="icon-btn" onClick={() => setMenu(false)} aria-label="닫기"><Icon name="close" /></button>
             </div>
             <button type="button" className={`menu-item ${page === "quick" ? "on" : ""}`} onClick={() => go("quick")}>

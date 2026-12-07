@@ -4,33 +4,25 @@ import { POOP_SRC } from "../components/Icon.jsx";
 
 /* 서비스 원리를 한 장으로: 버스가 지나갈 정류장 중 화장실까지 가장 빠른 곳에서 내린다 */
 function RouteFigure() {
+  // 숫자·글자 없이 분위기만: 버스가 가다가 한 정류장에서 내려 똥 핀까지 걸어가는 그림
   return (
-    <svg className="figure" viewBox="0 0 320 150" role="img" aria-label="버스 노선 위 세 번째 정류장에서 내려 화장실로 걸어가는 그림">
-      {/* 노선 */}
-      <line x1="24" y1="96" x2="296" y2="96" stroke="#E3E6EB" strokeWidth="6" strokeLinecap="round" />
-      <line x1="24" y1="96" x2="214" y2="96" stroke="#1F5EFF" strokeWidth="6" strokeLinecap="round" />
+    <svg className="figure" viewBox="0 0 320 150" role="img" aria-label="버스가 가다가 정류장에서 내려 화장실로 걸어가는 그림">
+      {/* 노선: 지나온 길(파랑) / 남은 길(회색) */}
+      <path d="M160 78 C 220 78, 250 112, 320 100" stroke="#E3E6EB" strokeWidth="6" fill="none" strokeLinecap="round" />
+      <path d="M0 118 C 70 118, 100 78, 160 78" stroke="#1F5EFF" strokeWidth="6" fill="none" strokeLinecap="round" />
+      {/* 정류장 */}
+      <circle cx="120" cy="84" r="5" fill="#fff" stroke="#1F5EFF" strokeWidth="3" />
+      <circle cx="236" cy="94" r="5" fill="#fff" stroke="#C5CAD3" strokeWidth="3" />
+      {/* 걷는 길 */}
+      <path d="M166 70 C 186 52, 205 58, 228 58" stroke="#FF6A13" strokeWidth="3" strokeDasharray="5 6" fill="none" strokeLinecap="round" />
+      <circle cx="160" cy="78" r="9" fill="#fff" stroke="#111418" strokeWidth="3.5" />
       {/* 버스 */}
-      <rect x="10" y="80" width="32" height="32" rx="9" fill="#1F5EFF" stroke="#fff" strokeWidth="3" />
-      <g transform="translate(18 88)" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="54" y="89" width="30" height="30" rx="9" fill="#1F5EFF" stroke="#fff" strokeWidth="3" />
+      <g transform="translate(61 96)" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 1h10a2 2 0 012 2v8a1 1 0 01-1 1H2a1 1 0 01-1-1V3a2 2 0 012-2zM1 7h14M4 12v2M12 12v2" />
       </g>
-      {/* 정류장 */}
-      {[88, 151, 214, 277].map((x, i) => (
-        <circle key={x} cx={x} cy="96" r={i === 2 ? 9 : 6} fill="#fff" stroke={i === 2 ? "#111418" : i < 2 ? "#1F5EFF" : "#C5CAD3"} strokeWidth="3" />
-      ))}
-      <text x="88" y="128" textAnchor="middle" className="fig-t">1</text>
-      <text x="151" y="128" textAnchor="middle" className="fig-t">2</text>
-      <text x="277" y="128" textAnchor="middle" className="fig-t">4</text>
-      {/* 하차 라벨 */}
-      <rect x="190" y="112" width="48" height="26" rx="7" fill="#111418" />
-      <text x="214" y="130" textAnchor="middle" className="fig-l">하차</text>
-      {/* 도보 + 화장실 */}
-      <path d="M214 87 C 214 60, 236 44, 256 38" stroke="#FF6A13" strokeWidth="3" strokeDasharray="5 5" fill="none" strokeLinecap="round" />
-      <image href={POOP_SRC} x="248" y="8" width="50" height="50" />
-      {/* 비교 수치 */}
-      <text x="88" y="70" textAnchor="middle" className="fig-m">13분</text>
-      <text x="151" y="70" textAnchor="middle" className="fig-m">11분</text>
-      <text x="214" y="22" textAnchor="middle" className="fig-m strong">8분</text>
+      {/* 똥 */}
+      <image href={POOP_SRC} x="216" y="4" width="64" height="64" />
     </svg>
   );
 }
@@ -40,7 +32,7 @@ export default function Landing({ onStart, onDemo, onPage }) {
     <div className="landing">
       <div className="landing-inner">
         <header className="landing-top">
-          <span className="wordmark">급해요</span>
+          <span className="wordmark">급할지도</span>
           {/* 발표·팀 시연용: 눈에 띄지 않게 구석에 */}
           <button type="button" className="demo-link" onClick={onDemo}>시연</button>
         </header>

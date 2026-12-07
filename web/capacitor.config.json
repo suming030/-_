@@ -1,6 +1,6 @@
 {
   "appId": "kr.ac.engdb.restroombus",
-  "appName": "급해요",
+  "appName": "급할지도",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",

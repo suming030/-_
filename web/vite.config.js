@@ -38,8 +38,8 @@ export default defineConfig(({ mode }) => {
         injectRegister: null, // src/main.jsx에서 직접 등록 (앱(Capacitor)에서는 등록하지 않음)
         includeAssets: ["icons/favicon.svg", "icons/apple-touch-icon.png"],
         manifest: {
-          name: "급해요 - 버스에서 화장실 급할 때 하차 추천",
-          short_name: "급해요",
+          name: "급할지도 - 버스에서 화장실 급할 때 하차 추천",
+          short_name: "급할지도",
           description: "버스에서 화장실이 급할 때, 어느 정류장에서 내려야 가장 빨리 화장실에 갈 수 있는지 추천합니다.",
           lang: "ko",
           start_url: ".",
