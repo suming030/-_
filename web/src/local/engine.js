@@ -226,6 +226,19 @@ function nearbyRestrooms(db, stop, radius, filters) {
   return items;
 }
 
+function restroomsInBounds(db, sw, ne, filters, center, limit = 300) {
+  const cols = filters.map((k) => FILTER_COLUMNS[k]);
+  const found = [];
+  for (const r of db.restrooms) {
+    if (r.latitude < sw.lat || r.latitude > ne.lat || r.longitude < sw.lng || r.longitude > ne.lng) continue;
+    const fac = db.facility.get(r.source_record_id);
+    if (cols.length && (!fac || !cols.every((c) => fac[c] === true))) continue;
+    found.push([center ? sphere(center.lat, center.lng, r.latitude, r.longitude) : 0, r, fac]);
+  }
+  found.sort((a, b) => a[0] - b[0]);
+  return found.slice(0, limit).map(([d, r, fac]) => formatRestroomSummary(r, db.hours.get(r.source_record_id), fac, center ? d : null));
+}
+
 function getRestroom(db, id, stop) {
   const r = db.restroomById.get(Number(id));
   if (!r) return null;
@@ -627,6 +640,14 @@ export const Api = {
     const f = parseFilters(filters);
     const items = nearbyRestrooms(db, stop, r, f);
     return { stop, radius_m: r, filters: f, distance_type: "straight_line_sphere", distance_note: DISTANCE_NOTE, count: items.length, items };
+  },
+
+  restroomsInBounds: async ({ sw, ne }, { center, filters = [] } = {}) => {
+    const db = await loadDb();
+    if (ne.lat - sw.lat > 0.2 || ne.lng - sw.lng > 0.25) throw new Error("영역이 너무 넓어요. 지도를 더 확대해 주세요.");
+    const f = parseFilters(filters);
+    const items = restroomsInBounds(db, sw, ne, f, center?.lat != null ? center : null);
+    return { count: items.length, limit: 300, filters: f, distance_note: DISTANCE_NOTE, items };
   },
 
   getRestroom: async (id, stopId) => {

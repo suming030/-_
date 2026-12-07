@@ -27,3 +27,7 @@ export default function Icon({ name, size = 20, stroke = 1.8, className = "" }) 
 /** 지도 마커용 SVG 문자열 */
 export const iconSvg = (name, size = 16, color = "currentColor") =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS[name]}"/></svg>`;
+
+/** 화장실 표시용 똥 그림 + 지도 핀 HTML */
+export const POOP_SRC = `${import.meta.env.BASE_URL}icons/poop.png`;
+export const poopPinHtml = () => `<span class="pin"></span><img src="${POOP_SRC}" alt="" draggable="false">`;

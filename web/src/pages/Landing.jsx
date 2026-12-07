@@ -1,3 +1,5 @@
+import { POOP_SRC } from "../components/Icon.jsx";
+
 /* 시작 화면 — 버튼 하나로 바로 시작. 위치 권한은 '시작'을 누른 뒤에 묻는다. */
 
 /* 서비스 원리를 한 장으로: 버스가 지나갈 정류장 중 화장실까지 가장 빠른 곳에서 내린다 */
@@ -24,8 +26,7 @@ function RouteFigure() {
       <text x="214" y="130" textAnchor="middle" className="fig-l">하차</text>
       {/* 도보 + 화장실 */}
       <path d="M214 87 C 214 60, 236 44, 256 38" stroke="#FF6A13" strokeWidth="3" strokeDasharray="5 5" fill="none" strokeLinecap="round" />
-      <rect x="252" y="14" width="40" height="40" rx="11" fill="#FF6A13" />
-      <text x="272" y="39" textAnchor="middle" className="fig-wc">WC</text>
+      <image href={POOP_SRC} x="248" y="8" width="50" height="50" />
       {/* 비교 수치 */}
       <text x="88" y="70" textAnchor="middle" className="fig-m">13분</text>
       <text x="151" y="70" textAnchor="middle" className="fig-m">11분</text>
@@ -40,6 +41,8 @@ export default function Landing({ onStart, onDemo, onPage }) {
       <div className="landing-inner">
         <header className="landing-top">
           <span className="wordmark">급해요</span>
+          {/* 발표·팀 시연용: 눈에 띄지 않게 구석에 */}
+          <button type="button" className="demo-link" onClick={onDemo}>시연</button>
         </header>
 
         <div className="landing-main">
@@ -54,14 +57,18 @@ export default function Landing({ onStart, onDemo, onPage }) {
         </div>
 
         <footer className="landing-cta">
-          <button type="button" className="btn full big" onClick={onStart}>지금 내릴 곳 찾기</button>
-          <button type="button" className="btn sub full" onClick={onDemo}>시연으로 둘러보기</button>
+          <button type="button" className="btn full big" onClick={onStart}>
+            <span className="cta-main">지금 내릴 곳 찾기</span>
+            <span className="cta-sub">버스 안에서</span>
+          </button>
+          <button type="button" className="btn full big alt" onClick={() => onPage("map")}>
+            <span className="cta-main">주변 화장실 찾기</span>
+            <span className="cta-sub">지도에서 바로</span>
+          </button>
           <div className="landing-links">
-            <button type="button" className="text-btn" onClick={() => onPage("recommend")}>버스 직접 선택</button>
-            <span aria-hidden="true">·</span>
-            <button type="button" className="text-btn" onClick={() => onPage("nearby")}>정류장 주변 화장실</button>
+            <button type="button" className="text-btn" onClick={() => onPage("recommend")}>버스 번호로 직접 고르기</button>
           </div>
-          <p className="landing-fine">위치 정보는 타고 있는 버스를 찾는 데만 쓰여요.</p>
+          <p className="landing-fine">위치 정보는 타고 있는 버스와 가까운 화장실을 찾는 데만 쓰여요.</p>
         </footer>
       </div>
     </div>

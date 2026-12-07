@@ -6,14 +6,16 @@ import QuickPage from "./pages/QuickPage.jsx";
 import RecommendPage from "./pages/RecommendPage.jsx";
 import NearbyPage from "./pages/NearbyPage.jsx";
 import Landing from "./pages/Landing.jsx";
+import RestroomMapPage from "./pages/RestroomMapPage.jsx";
 
 const SEOUL_CITY_HALL = { lat: 37.5666, lng: 126.9784 };
 const DESKTOP = "(min-width: 900px)";
 
 const PAGES = {
   quick: { title: "하차 추천" },
+  map: { title: "주변 화장실", desc: "지도에서 가까운 화장실 바로 보기" },
   recommend: { title: "버스 직접 선택", desc: "노선과 지난 정류장을 골라 비교" },
-  nearby: { title: "정류장 주변 화장실", desc: "정류장 반경 안 화장실 찾기" },
+  nearby: { title: "정류장으로 찾기", desc: "정류장 반경 300m·500m·1km 안 화장실" },
 };
 
 export default function App() {
@@ -94,7 +96,7 @@ export default function App() {
         {demo && <span className="demo-tag">시연 모드</span>}
       </div>
 
-      <main ref={panelRef} className={`panel ${expanded ? "expanded" : ""}`}>
+      <main ref={panelRef} className={`panel ${expanded ? "expanded" : ""} ${page === "map" ? "compact" : ""}`}>
         <button type="button" className="handle" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "패널 줄이기" : "패널 펼치기"} />
         {page !== "quick" && (
           <header className="panel-head">
@@ -108,6 +110,7 @@ export default function App() {
           {started && page === "quick" && <QuickPage map={map} demo={demo} setDemo={setDemo} onManual={() => go("recommend")} />}
           {page === "recommend" && <RecommendPage map={map} />}
           {page === "nearby" && <NearbyPage map={map} />}
+          {started && page === "map" && <RestroomMapPage map={map} />}
         </div>
       </main>
 
@@ -121,7 +124,7 @@ export default function App() {
             <button type="button" className={`menu-item ${page === "quick" ? "on" : ""}`} onClick={() => go("quick")}>
               <span><b>지금 내릴 곳 추천</b><small>위치로 버스를 찾아 자동 추천</small></span>
             </button>
-            {["recommend", "nearby"].map((p) => (
+            {["map", "recommend", "nearby"].map((p) => (
               <button key={p} type="button" className={`menu-item ${page === p ? "on" : ""}`} onClick={() => go(p)}>
                 <span><b>{PAGES[p].title}</b><small>{PAGES[p].desc}</small></span>
               </button>

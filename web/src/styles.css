@@ -356,3 +356,32 @@ span.route-chip { height: 26px; font-size: 12px; padding: 0 8px; font-weight: 60
   .landing-sub { font-size: 16px; max-width: 460px; }
   .landing-cta { align-self: center; padding: 28px; border: 1px solid var(--line); border-radius: 16px; }
 }
+
+/* ── 시작 화면 버튼 (두 가지 핵심 동작) ── */
+.landing-top { display: flex; align-items: center; justify-content: space-between; }
+.demo-link { border: 0; background: none; padding: 6px 2px; font-size: 12px; color: #B4B9C2; }
+.btn.big { justify-content: space-between; padding: 0 20px; min-height: 60px; }
+.btn.big.alt { background: var(--walk); color: #fff; }
+.cta-main { font-size: 17px; font-weight: 700; }
+.cta-sub { font-size: 13px; font-weight: 500; opacity: .7; }
+
+/* ── 주변 화장실 지도 ── */
+.panel.compact { max-height: 40dvh; }
+.panel.compact.expanded { max-height: calc(100dvh - 72px - var(--safe-top)); }
+.map-page { gap: 12px; }
+.map-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.map-count { font-size: 15px; font-weight: 600; }
+.btn.icon { padding: 0 14px; min-height: 40px; font-size: 14px; }
+.poop-ico { width: 28px; height: 28px; flex-shrink: 0; object-fit: contain; }
+.mk-poop { position: relative; width: 40px; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; }
+.mk-poop .pin {
+  position: absolute; left: 3px; top: 1px; width: 34px; height: 34px; background: #fff;
+  border: 2.5px solid #8A5A3B; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  box-shadow: -1px 2px 5px rgba(0,0,0,.25);
+}
+.mk-poop img { position: absolute; left: 7px; top: 4px; width: 26px; height: 26px; pointer-events: none; }
+.mk-poop.on { transform: scale(1.25); transform-origin: 50% 100%; }
+.mk-poop.on .pin { border-color: var(--walk); background: #FFF4EC; }
+.mk-poop.best { transform: scale(1.35); transform-origin: 50% 100%; }
+.mk-poop.best .pin { border-color: var(--walk); border-width: 3px; background: #FFF4EC; }
+.wc-poop { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; }

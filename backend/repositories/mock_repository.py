@@ -180,6 +180,22 @@ class MockRepository:
         items.sort(key=lambda x: x["distance_m"])
         return items
 
+    def restrooms_in_bounds(self, sw_lat, sw_lng, ne_lat, ne_lng, filters, center=None, limit=300):
+        """지도에 보이는 영역 안 화장실 (정류장 없이 지도에 바로 표시). center가 있으면 가까운 순."""
+        cols = [fmt.FILTER_COLUMNS[k] for k in filters]
+        found = []
+        for r in self.restrooms:
+            if not (sw_lat <= r["latitude"] <= ne_lat and sw_lng <= r["longitude"] <= ne_lng):
+                continue
+            fac = self.facility.get(r["source_record_id"])
+            if cols and (fac is None or not all(fac.get(c) is True for c in cols)):
+                continue
+            d = distance_sphere(center[0], center[1], r["latitude"], r["longitude"]) if center else None
+            found.append((d or 0, r, fac))
+        found.sort(key=lambda x: x[0])
+        return [fmt.format_restroom_summary(r, self.hours.get(r["source_record_id"]), fac, d if center else None)
+                for d, r, fac in found[:limit]]
+
     def get_restroom(self, restroom_id, stop=None):
         r = self.restroom_by_id.get(restroom_id)
         if r is None:

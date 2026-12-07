@@ -66,6 +66,12 @@ const RemoteApi = {
       filters: filters.join(","),
     }),
   getRestroom: (id, stopId) => get(`/api/restrooms/${encodeURIComponent(id)}`, { stopId }),
+  // 지도 화면 영역 안 화장실 (정류장 검색 없이 지도에 표시)
+  restroomsInBounds: ({ sw, ne }, { center, filters = [] } = {}) =>
+    get("/api/restrooms/in-bounds", {
+      sw_lat: sw.lat, sw_lng: sw.lng, ne_lat: ne.lat, ne_lng: ne.lng,
+      lat: center?.lat, lng: center?.lng, filters: filters.join(","),
+    }),
 };
 
 /* GitHub Pages(서버 없음) 빌드: 같은 함수를 브라우저 안 엔진으로 처리 (npm run build:pages) */

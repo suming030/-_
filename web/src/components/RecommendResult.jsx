@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useOverlays, htmlMarker, line, fitTo, esc } from "../lib/kakao.js";
 import { fmtDist, fmtMin, fmtM, facilityTags } from "../lib/format.js";
 import { StatusBadge } from "./Controls.jsx";
-import Icon from "./Icon.jsx";
+import Icon, { POOP_SRC, poopPinHtml } from "./Icon.jsx";
 
 const C = { bus: "#1F5EFF", busSoft: "#B9C8EE", walk: "#FF6A13", ink: "#111418" };
 
@@ -41,7 +41,7 @@ export function Result({ result, selected, onSelect, onDetail, title = null, ext
           </div>
 
           <button type="button" className="place" onClick={() => onDetail(best.restroom, best)}>
-            <span className="wc">WC</span>
+            <img className="wc-poop" src={POOP_SRC} alt="" />
             <span className="grow">
               <b className="place-name">{best.restroom.restroom_name}</b>
               <span className="place-sub">정류장에서 직선 {fmtDist(best.restroom.distance_m)} · {best.restroom.hours?.label ?? "운영시간 정보 없음"}</span>
@@ -165,11 +165,10 @@ export function useResultMapLayers(map, { result, selected, onSelect, onDetail }
       seen.add(c.restroom.source_record_id);
       const isBest = i === bi;
       items.push(htmlMarker(c.restroom, {
-        className: `mk-wc ${isBest ? "best" : ""} ${i === selected && !isBest ? "sel" : ""}`,
-        html: "WC",
+        className: `mk-poop ${isBest ? "best" : ""} ${i === selected && !isBest ? "on" : ""}`,
+        html: poopPinHtml(),
         title: `${c.restroom.restroom_name} (${c.stop.stop_name}에서 도보 ${fmtMin(c.restroom.walk_min)})`,
         z: isBest ? 9 : 3,
-        yAnchor: 0.5,
         onClick: () => onDetail({ id: c.restroom.source_record_id, stopId: c.stop.stop_id, stopName: c.stop.stop_name }),
       }));
     });

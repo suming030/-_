@@ -203,6 +203,24 @@ def create_app():
             "items": items,
         })
 
+    @app.get("/api/restrooms/in-bounds")
+    def restrooms_in_bounds():
+        """지도 화면 영역 안 화장실 — 정류장 검색 없이 지도에 바로 표시"""
+        try:
+            box = [float(request.args[k]) for k in ("sw_lat", "sw_lng", "ne_lat", "ne_lng")]
+        except (KeyError, ValueError):
+            return error(400, "sw_lat, sw_lng, ne_lat, ne_lng가 필요합니다.")
+        if box[2] - box[0] > 0.2 or box[3] - box[1] > 0.25:
+            return error(400, "영역이 너무 넓어요. 지도를 더 확대해 주세요.")
+        center = None
+        if request.args.get("lat") and request.args.get("lng"):
+            center = (request.args.get("lat", type=float), request.args.get("lng", type=float))
+        filters = fmt.parse_filters(request.args.get("filters"))
+        limit = max(1, min(500, request.args.get("limit", 300, type=int)))
+        items = repo.restrooms_in_bounds(*box, filters, center=center, limit=limit)
+        return jsonify({"count": len(items), "limit": limit, "filters": filters,
+                        "distance_note": fmt.DISTANCE_NOTE, "items": items})
+
     @app.get("/api/restrooms/<int:restroom_id>")
     def get_restroom(restroom_id):
         stop = None

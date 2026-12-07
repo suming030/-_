@@ -176,6 +176,33 @@ class MySQLRepository:
             out.append(fmt.format_restroom_summary(base, hours, facility, row["distance_m"]))
         return out
 
+    def restrooms_in_bounds(self, sw_lat, sw_lng, ne_lat, ne_lng, filters, center=None, limit=300):
+        """지도에 보이는 영역 안 화장실. center(lat, lng)가 있으면 가까운 순."""
+        filter_sql = "".join(f" AND f.{fmt.FILTER_COLUMNS[k]} = TRUE" for k in filters)
+        dist_sql, order, params = "NULL AS distance_m", "", []
+        if center:
+            dist_sql = "ST_Distance_Sphere(POINT(r.longitude, r.latitude), POINT(%s, %s)) AS distance_m"
+            order = "ORDER BY distance_m"
+            params = [center[1], center[0]]
+        sql = f"""
+            SELECT {R}, {H}, {F}, {dist_sql},
+                   h.source_record_id IS NOT NULL AS _has_hours,
+                   f.source_record_id IS NOT NULL AS _has_facility
+            FROM restroom r
+            LEFT JOIN restroom_hours    h ON h.source_record_id = r.source_record_id
+            LEFT JOIN restroom_facility f ON f.source_record_id = r.source_record_id
+            WHERE r.latitude  BETWEEN %s AND %s
+              AND r.longitude BETWEEN %s AND %s
+              {filter_sql}
+            {order}
+            LIMIT %s"""
+        rows = self._query(sql, (*params, sw_lat, ne_lat, sw_lng, ne_lng, int(limit)))
+        out = []
+        for row in rows:
+            base, hours, facility, _ = _split(row)
+            out.append(fmt.format_restroom_summary(base, hours, facility, row["distance_m"]))
+        return out
+
     def get_restroom(self, restroom_id, stop=None):
         dist_sql, params = "NULL AS distance_m", []
         if stop is not None:
