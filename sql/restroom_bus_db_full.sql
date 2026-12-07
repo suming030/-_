@@ -33,7 +33,8 @@ CREATE TABLE bus_route (
   route_id    VARCHAR(10) NOT NULL COMMENT '노선 ID',
   route_name  VARCHAR(20) NOT NULL COMMENT '노선명 (예: 147, N61)',
   PRIMARY KEY (route_id),
-  CONSTRAINT chk_bus_route_name CHECK (route_name <> '')
+  CONSTRAINT chk_bus_route_name CHECK (route_name <> ''),
+  CONSTRAINT uq_bus_route_name UNIQUE (route_name)   -- 대체키 (노선명)
 ) ENGINE=InnoDB COMMENT='버스 노선';
 
 -- ---------------------------------------------------------
