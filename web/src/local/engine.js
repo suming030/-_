@@ -412,7 +412,7 @@ function recommend(db, routeId, fromSeq, { maxStops = 10, radius = 500, filters 
       bus_road_segments: roadSegments,
       walk_speed_kmh: WALK_SPEED_KMH, walk_detour_factor: WALK_DETOUR_FACTOR,
       walk_route_provider: null, walk_routed_count: 0,
-      note: hasEta ? NOTE_REALTIME : roadSegments ? `${NOTE_BUS_ROAD} ${NOTE.slice(NOTE.indexOf("도보시간"))}` : NOTE,
+      note: hasEta ? NOTE_REALTIME : roadSegments ? `${NOTE_BUS_ROAD} 도보시간은 직선거리에 T map 실측 우회 계수를 곱한 추정치입니다. 실제 도착시간과 다를 수 있습니다.` : NOTE,
     },
     candidates, distance_note: DISTANCE_NOTE,
     bus_path: busPath, bus_path_basis: geo.available ? "road" : "straight",
