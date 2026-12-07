@@ -253,6 +253,8 @@ const BUS_SPEED_KMH = 20, BUS_DWELL_SEC = 20, BUS_ROAD_FACTOR = 1.25;
 const WALK_SPEED_KMH = 4, WALK_DETOUR_FACTOR = 1.3, CIRCULAR_GAP_M = 300;
 const NOTE = "버스 이동시간은 정류장 간 거리로 추정한 값이고, 도보시간은 직선거리에 우회 보정을 곱한 추정치입니다. 실시간 버스 위치·도보 경로를 반영하지 않으므로 실제 도착시간과 다를 수 있습니다.";
 const NOTE_REALTIME = "버스 이동시간은 타고 있는 차량의 도착예정시간입니다(정보가 없는 정류장은 추정치). 도보시간은 직선거리에 우회 보정을 곱한 추정치라 실제와 다를 수 있습니다.";
+const NOTE_BUS = "버스 이동시간은 정류장 간 거리로 추정한 값입니다.";
+const NOTE_BUS_REALTIME = "버스 이동시간은 타고 있는 차량의 도착예정시간입니다(정보가 없는 정류장은 추정치).";
 
 function nowSeoul() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
@@ -325,7 +327,7 @@ function recommend(db, routeId, fromSeq, { maxStops = 10, radius = 500, filters 
       const status = openStatus(r.hours, atMin, weekday);
       if (status === "closed") { closed += 1; continue; }
       const walkM = r.distance_m * WALK_DETOUR_FACTOR, walkMin = walkM / walkMpm;
-      options.push({ ...r, open_status: status, walk_m: Math.round(walkM), walk_min: r1(walkMin), total_min: r1(rideMin + walkMin) });
+      options.push({ ...r, open_status: status, walk_m: Math.round(walkM), walk_min: r1(walkMin), walk_basis: "estimated", total_min: r1(rideMin + walkMin) });
     }
     options.sort((a, b) => a.walk_min - b.walk_min);
     candidates.push({
@@ -338,6 +340,26 @@ function recommend(db, routeId, fromSeq, { maxStops = 10, radius = 500, filters 
       total_min: options[0] ? options[0].total_min : null,
     });
   }
+  const result = {
+    route, current_stop: stopBrief(current),
+    query: { radius_m: radius, max_stops: maxStops, filters, include_current: includeCurrent, weekday },
+    assumptions: {
+      time_basis: hasEta ? "realtime" : "estimated",
+      realtime_stop_count: candidates.filter((c) => c.ride_basis === "realtime").length,
+      bus_speed_kmh: BUS_SPEED_KMH, bus_dwell_sec: BUS_DWELL_SEC, bus_road_factor: BUS_ROAD_FACTOR,
+      walk_speed_kmh: WALK_SPEED_KMH, walk_detour_factor: WALK_DETOUR_FACTOR,
+      walk_route_provider: null, walk_routed_count: 0,
+      note: hasEta ? NOTE_REALTIME : NOTE,
+    },
+    candidates, distance_note: DISTANCE_NOTE,
+  };
+  pickBest(result);
+  return result;
+}
+
+/* 가장 빠른 정류장 고르기 (도보 경로로 시간이 바뀐 뒤 다시 부른다) */
+function pickBest(result) {
+  const { candidates } = result;
   const best = (key) => {
     let bi = null;
     candidates.forEach((c, i) => {
@@ -350,21 +372,92 @@ function recommend(db, routeId, fromSeq, { maxStops = 10, radius = 500, filters 
   const bestI = best("restroom"), bestConfI = best("restroom_confirmed");
   candidates.forEach((c, i) => { c.is_best = i === bestI; });
   const next = candidates.find((c) => c.stops_ahead === 1);
-  const saving = bestI != null && next && next.total_min != null ? r1(next.total_min - candidates[bestI].total_min) : null;
+  result.best_index = bestI;
+  result.best_confirmed_index = bestConfI;
+  result.saving_vs_next_stop_min = bestI != null && next && next.total_min != null ? r1(next.total_min - candidates[bestI].total_min) : null;
+}
 
-  return {
-    route, current_stop: stopBrief(current),
-    query: { radius_m: radius, max_stops: maxStops, filters, include_current: includeCurrent, weekday },
-    assumptions: {
-      time_basis: hasEta ? "realtime" : "estimated",
-      realtime_stop_count: candidates.filter((c) => c.ride_basis === "realtime").length,
-      bus_speed_kmh: BUS_SPEED_KMH, bus_dwell_sec: BUS_DWELL_SEC, bus_road_factor: BUS_ROAD_FACTOR,
-      walk_speed_kmh: WALK_SPEED_KMH, walk_detour_factor: WALK_DETOUR_FACTOR,
-      note: hasEta ? NOTE_REALTIME : NOTE,
-    },
-    best_index: bestI, best_confirmed_index: bestConfI, saving_vs_next_stop_min: saving,
-    candidates, distance_note: DISTANCE_NOTE,
-  };
+/* ── 실제 도보 경로 (walk_route.py + recommend._apply_walk_routes) ──
+ * T map 보행자 경로 API를 브라우저에서 직접 부른다. 키는 web/.env 의 VITE_TMAP_APP_KEY (빌드에 포함됨).
+ * 키가 없거나 실패하면 직선거리 추정치를 그대로 쓴다. */
+const TMAP_KEY = (import.meta.env?.VITE_TMAP_APP_KEY || "").trim();
+const TMAP_URL = "https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1&format=json";
+const ROUTE_TOP_STOPS = 4, ROUTE_PER_STOP = 2, ROUTE_TIMEOUT_MS = 4000, ROUTE_CACHE_MAX = 500;
+const NOTE_WALK_ROUTE = "도보시간은 유력 후보만 T map 실제 보행자 경로로 계산했고, 나머지는 직선거리에 우회 보정을 곱한 추정치입니다.";
+const routeCache = new Map();
+
+function parseTmap(data) {
+  const feats = data?.features || [];
+  if (!feats.length) return null;
+  const p = feats[0].properties || {};
+  if (p.totalDistance == null || p.totalTime == null) return null;
+  const path = [];
+  for (const f of feats) {
+    if (f.geometry?.type !== "LineString") continue;
+    for (const [lng, lat] of f.geometry.coordinates) {
+      const last = path.at(-1);
+      if (!last || last[0] !== lat || last[1] !== lng) path.push([lat, lng]);
+    }
+  }
+  return { distance_m: Number(p.totalDistance), duration_s: Number(p.totalTime), path };
+}
+
+async function walkRoute(a, b) {
+  const key = [a.latitude, a.longitude, b.latitude, b.longitude].map((v) => Number(v).toFixed(5)).join(",");
+  if (routeCache.has(key)) return routeCache.get(key);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ROUTE_TIMEOUT_MS);
+  try {
+    const res = await fetch(TMAP_URL, {
+      method: "POST", signal: ctrl.signal,
+      headers: { appKey: TMAP_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ startX: Number(a.longitude), startY: Number(a.latitude), endX: Number(b.longitude), endY: Number(b.latitude),
+        startName: "start", endName: "end", reqCoordType: "WGS84GEO", resCoordType: "WGS84GEO" }),
+    });
+    if (!res.ok) return null;
+    const out = parseTmap(await res.json());
+    if (out) {
+      if (routeCache.size >= ROUTE_CACHE_MAX) routeCache.delete(routeCache.keys().next().value);
+      routeCache.set(key, out);
+    }
+    return out;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function applyWalkRoutes(result) {
+  if (!TMAP_KEY) return result;
+  const ranked = result.candidates.filter((c) => c.restroom)
+    .sort((x, y) => x.restroom.total_min - y.restroom.total_min || x.stops_ahead - y.stops_ahead)
+    .slice(0, ROUTE_TOP_STOPS);
+  const targets = ranked.flatMap((c) => [c.restroom, ...c.alternatives].slice(0, ROUTE_PER_STOP).map((o) => [c, o]));
+  const routes = await Promise.all(targets.map(([c, o]) => walkRoute(c.stop, o)));
+  let routed = 0;
+  targets.forEach(([c, o], i) => {
+    const r = routes[i];
+    if (!r) return;
+    const walkMin = r.duration_s / 60;
+    Object.assign(o, { walk_m: Math.round(r.distance_m), walk_min: r1(walkMin), walk_basis: "route", walk_path: r.path,
+      total_min: r1(c.ride_min + walkMin) });
+    routed += 1;
+  });
+  if (!routed) return result;
+  for (const c of ranked) {
+    const all = [c.restroom, ...c.alternatives].sort((x, y) => x.walk_min - y.walk_min);
+    c.restroom = all[0];
+    c.alternatives = all.slice(1);
+    c.restroom_confirmed = all.find((o) => o.open_status === "open") || c.restroom_confirmed;
+    c.total_min = c.restroom.total_min;
+  }
+  pickBest(result);
+  const a = result.assumptions;
+  a.walk_route_provider = "tmap";
+  a.walk_routed_count = routed;
+  a.note = `${a.time_basis === "realtime" ? NOTE_BUS_REALTIME : NOTE_BUS} ${NOTE_WALK_ROUTE} 실제 도착시간과 다를 수 있습니다.`;
+  return result;
 }
 
 /* ── 버스·방향 추측 (trip_guess.py) ─────────────────────────── */
@@ -569,7 +662,7 @@ export const Api = {
   info: async () => {
     const db = await loadDb();
     return { data_source: "static", source_file: db.meta.source_file, converted_at: db.meta.converted_at,
-      bus_stop_count: db.busStops.length, restroom_count: db.restrooms.length, realtime_bus_api: false };
+      bus_stop_count: db.busStops.length, restroom_count: db.restrooms.length, realtime_bus_api: false, walk_route_api: !!TMAP_KEY };
   },
 
   guessTrip: async (points, { session, demoRouteId } = {}) => {
@@ -610,11 +703,11 @@ export const Api = {
         for (const [vid, secs] of lst) if (vid === vehId && secs) etaBySeq[seq] = secs;
       }
     }
-    return recommend(db, String(routeId), Number(fromSeq), {
+    return applyWalkRoutes(recommend(db, String(routeId), Number(fromSeq), {
       maxStops: Math.max(1, Math.min(30, Number(maxStops) || 10)),
       radius: Math.max(100, Math.min(2000, Number(radius) || 500)),
       filters: parseFilters(filters), at: at || null, includeCurrent: !!includeCurrent, etaBySeq,
-    });
+    }));
   },
 
   searchBusStops: async (keyword) => {
