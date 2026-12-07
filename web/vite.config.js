@@ -1,12 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 // GitHub Pages 주소: https://suming030.github.io/<저장소 이름>/
 const PAGES_BASE = "/-_/";
 const MOCK_DATA = resolve(__dirname, "../backend/mock_data");
+const ROUTE_PATHS = resolve(__dirname, "../backend/route_paths"); // 버스 노선 실제 도로 경로
 
 /** Pages 빌드: 서버 대신 쓸 데이터(엑셀 변환 JSON)를 사이트에 함께 넣는다 */
 function bundleMockData() {
@@ -18,6 +19,12 @@ function bundleMockData() {
       mkdirSync(resolve(out, "data"), { recursive: true });
       for (const f of readdirSync(MOCK_DATA).filter((n) => n.endsWith(".json"))) {
         copyFileSync(resolve(MOCK_DATA, f), resolve(out, "data", f));
+      }
+      if (existsSync(ROUTE_PATHS)) {
+        mkdirSync(resolve(out, "data", "route_paths"), { recursive: true });
+        for (const f of readdirSync(ROUTE_PATHS).filter((n) => n.endsWith(".json"))) {
+          copyFileSync(resolve(ROUTE_PATHS, f), resolve(out, "data", "route_paths", f));
+        }
       }
       writeFileSync(resolve(out, ".nojekyll"), ""); // '_meta.json' 같은 _ 파일을 숨기지 않게
     },

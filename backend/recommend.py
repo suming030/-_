@@ -6,8 +6,9 @@
   총 예상 소요시간 = 버스 이동시간(현재 정류장 -> 하차 정류장) + 도보시간(하차 정류장 -> 화장실)
 
 ※ 한계 (화면에도 표시)
-  - 버스 이동시간: 실시간 버스 위치/도착 API 미연동. 정류장 간 직선거리 x 도로 보정계수 / 평균 속도
-    + 정차 시간으로 '추정'한다.
+  - 버스 이동시간: 정류장 간 실제 도로 거리(서울시 노선정보조회, backend/route_paths) / 평균 속도
+    + 정차 시간으로 '추정'한다. 경로 파일이 없거나 정류장이 맞지 않는 구간만 직선거리 x 도로 보정계수를 쓴다.
+    타고 있는 버스를 실시간 API로 확정하면 그 버스의 도착예정시간을 쓴다.
   - 도보시간: 기본은 직선거리 x 우회 보정계수 / 보행 속도로 '추정'한다.
     T map 키가 있으면 유력 후보 몇 곳만 실제 보행자 경로(거리·시간·길)로 바꿔 다시 고른다.
   -> 결과는 '추정 소요시간 기준 추천'이며 실제 최단 도착시간을 보장하지 않는다.
@@ -18,11 +19,12 @@ import math
 from datetime import datetime
 
 from backend import formatters as fmt
+from backend.route_geometry import RouteGeometry
 
 # ── 추정 모델 상수 (발표/튜닝 시 여기만 수정) ─────────────────────────
 BUS_SPEED_KMH = 20.0        # 서울 시내버스 주행 평균 속도 (정차 시간 제외 가정)
 BUS_DWELL_SEC = 20          # 중간 정류장 1곳당 정차 시간
-BUS_ROAD_FACTOR = 1.25      # 정류장 간 직선거리 -> 도로거리 보정
+BUS_ROAD_FACTOR = 1.25      # 도로 경로가 없는 구간만: 정류장 간 직선거리 -> 도로거리 보정
 WALK_SPEED_KMH = 4.0        # 보행 속도
 WALK_DETOUR_FACTOR = 1.3    # 직선거리 -> 실제 도보거리 보정
 CIRCULAR_GAP_M = 300        # 첫/마지막 정류장이 이 거리 이내면 순환 노선으로 간주
@@ -34,6 +36,7 @@ ROUTE_TOP_STOPS = 4         # 실제 도보 경로를 조회할 유력 정류장
 ROUTE_PER_STOP = 2          # 정류장마다 조회할 화장실 수 (추정 도보 순)
 
 NOTE_BUS = "버스 이동시간은 정류장 간 거리로 추정한 값입니다."
+NOTE_BUS_ROAD = "버스 이동시간은 정류장 간 실제 도로 거리(서울시 노선 경로)를 평균 속도로 나눈 추정치입니다."
 NOTE_BUS_REALTIME = "버스 이동시간은 타고 있는 차량의 서울시 실시간 도착예정시간입니다(정보가 없는 정류장은 추정치)."
 NOTE_WALK = "도보시간은 직선거리에 우회 보정을 곱한 추정치입니다."
 NOTE_WALK_ROUTE = "도보시간은 유력 후보만 T map 실제 보행자 경로로 계산했고, 나머지는 직선거리에 우회 보정을 곱한 추정치입니다."
@@ -130,11 +133,23 @@ def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=50
     candidates_src = ([(0, current)] if include_current else []) + \
                      [(i + 1, s) for i, s in enumerate(ahead)]
 
+    geo = RouteGeometry(route_id, stops)
     candidates = []
     ride_m, prev = 0.0, current
+    road_all = True                       # 지금까지 모든 구간이 도로 거리인지
+    road_segments = 0
+    bus_path = [[current["latitude"], current["longitude"]]]   # 지도에 그릴 버스 길 (현재 정류장부터)
     for stops_ahead, stop in candidates_src:
         if stops_ahead > 0:
-            ride_m += _dist(prev, stop) * BUS_ROAD_FACTOR
+            sect = geo.sect_m(prev, stop)
+            if sect is not None and sect <= _dist(prev, stop) * 5 + 200:   # 터무니없는 값은 버림
+                ride_m += sect
+                road_segments += 1
+            else:
+                ride_m += _dist(prev, stop) * BUS_ROAD_FACTOR
+                road_all = False
+            seg = geo.segment(prev, stop)
+            bus_path += seg[1:] if seg and len(seg) > 1 else [[stop["latitude"], stop["longitude"]]]
             prev = stop
         ride_min = ride_m / bus_m_per_min + max(0, stops_ahead - 1) * BUS_DWELL_SEC / 60
         ride_basis = "estimated"
@@ -163,6 +178,8 @@ def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=50
             "ride_m": round(ride_m),
             "ride_min": round(ride_min, 1),
             "ride_basis": ride_basis,
+            "ride_dist_basis": "road" if (road_all and stops_ahead > 0) else ("none" if stops_ahead == 0 else "estimated"),
+            "path_idx": len(bus_path) - 1,       # bus_path 에서 이 정류장 위치
             "restroom_count": len(options),
             "closed_count": closed,
             "_options": options,
@@ -203,16 +220,19 @@ def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=50
             "realtime_stop_count": sum(1 for c in candidates if c["ride_basis"] == "realtime"),
             "bus_speed_kmh": BUS_SPEED_KMH, "bus_dwell_sec": BUS_DWELL_SEC,
             "bus_road_factor": BUS_ROAD_FACTOR, "walk_speed_kmh": WALK_SPEED_KMH,
+            "bus_road_segments": road_segments,
             "walk_detour_factor": WALK_DETOUR_FACTOR,
             "walk_route_provider": walker.name if walk_routed else None,
             "walk_routed_count": walk_routed,
-            "note": " ".join([NOTE_BUS_REALTIME if eta_by_seq else NOTE_BUS,
+            "note": " ".join([NOTE_BUS_REALTIME if eta_by_seq else (NOTE_BUS_ROAD if road_segments else NOTE_BUS),
                               NOTE_WALK_ROUTE if walk_routed else NOTE_WALK, NOTE_TAIL]),
         },
         "best_index": best_i,
         "best_confirmed_index": best_conf_i,
         "saving_vs_next_stop_min": saving,
         "candidates": candidates,
+        "bus_path": bus_path,
+        "bus_path_basis": "road" if geo.available else "straight",
     }
 
 

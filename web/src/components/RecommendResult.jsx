@@ -144,10 +144,19 @@ export function useResultMapLayers(map, { result, selected, onSelect, onDetail }
     const sel = selected != null ? candidates[selected] : null;
 
     // 앞으로 지나갈 경로(연한 선) + 추천 정류장까지(진한 선)
-    items.push(line([cur, ...candidates.filter((c) => c.stops_ahead > 0).map((c) => c.stop)], { strokeColor: C.busSoft, strokeWeight: 5, strokeOpacity: 1 }));
-    if (best && best.stops_ahead > 0) {
-      const upto = candidates.filter((c) => c.stops_ahead > 0 && c.stops_ahead <= best.stops_ahead).map((c) => c.stop);
-      items.push(line([cur, ...upto], { strokeColor: C.bus, strokeWeight: 6, strokeOpacity: 1 }));
+    // bus_path: 버스가 실제로 다니는 도로 좌표(서울시 노선 경로). 없는 구간은 정류장끼리 직선으로 이어져 있다.
+    const busPath = result.bus_path?.length > 1 ? result.bus_path.map(([latitude, longitude]) => ({ latitude, longitude })) : null;
+    if (busPath) {
+      items.push(line(busPath, { strokeColor: C.busSoft, strokeWeight: 5, strokeOpacity: 1 }));
+      if (best && best.stops_ahead > 0 && best.path_idx != null) {
+        items.push(line(busPath.slice(0, best.path_idx + 1), { strokeColor: C.bus, strokeWeight: 6, strokeOpacity: 1 }));
+      }
+    } else {
+      items.push(line([cur, ...candidates.filter((c) => c.stops_ahead > 0).map((c) => c.stop)], { strokeColor: C.busSoft, strokeWeight: 5, strokeOpacity: 1 }));
+      if (best && best.stops_ahead > 0) {
+        const upto = candidates.filter((c) => c.stops_ahead > 0 && c.stops_ahead <= best.stops_ahead).map((c) => c.stop);
+        items.push(line([cur, ...upto], { strokeColor: C.bus, strokeWeight: 6, strokeOpacity: 1 }));
+      }
     }
     // 하차 후 도보: 실제 경로가 있으면 그 길(실선), 없으면 직선(점선)
     const walkLine = (c, color) => {
