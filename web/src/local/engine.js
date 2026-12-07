@@ -23,8 +23,6 @@ const FILTER_COLUMNS = {
 const SCHEDULE_ALWAYS = "상시";
 const SCHEDULE_UNKNOWN = "미기재";
 const SCHEDULE_WEEKDAY = "정시_평일";
-const IMPUTED_OPEN = "09:00";
-const IMPUTED_CLOSE = "18:00";
 const DISTANCE_NOTE = "지구 곡률을 고려한 직선거리(ST_Distance_Sphere 기준)이며, 실제 도보 이동거리와 다릅니다.";
 
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -46,7 +44,8 @@ function formatHours(row) {
     overnight = true;
   }
   const isImputed = st === SCHEDULE_UNKNOWN;
-  const mayBeImputed = !isImputed && !is24h && openT === IMPUTED_OPEN && closeT === IMPUTED_CLOSE;
+  // 팀 DB 확인: 09:00~18:00으로 채운 값은 '미기재' 8곳뿐 -> 나머지는 실제 운영시간
+  const mayBeImputed = false;
   let label;
   if (is24h) label = "24시간 개방";
   else if (isImputed) label = "운영시간 미확인";

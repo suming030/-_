@@ -31,7 +31,7 @@ export function Result({ result, selected, onSelect, onDetail, title = null, ext
               <b>{best.stops_ahead === 0 ? "0분" : fmtM(best.ride_min)}</b>
             </div>
             <div>
-              <span className="m-label"><Icon name="walk" size={14} />도보</span>
+              <span className="m-label"><Icon name="walk" size={14} />도보{best.restroom.walk_basis === "route" && <em className="live">실제 길</em>}</span>
               <b>{fmtM(best.restroom.walk_min)}</b>
             </div>
             <div className="total">
@@ -44,7 +44,7 @@ export function Result({ result, selected, onSelect, onDetail, title = null, ext
             <img className="wc-poop" src={POOP_SRC} alt="" />
             <span className="grow">
               <b className="place-name">{best.restroom.restroom_name}</b>
-              <span className="place-sub">정류장에서 직선 {fmtDist(best.restroom.distance_m)} · {best.restroom.hours?.label ?? "운영시간 정보 없음"}</span>
+              <span className="place-sub">{walkDistText(best.restroom)} · {best.restroom.hours?.label ?? "운영시간 정보 없음"}</span>
             </span>
             <StatusBadge status={best.restroom.open_status} />
             <Icon name="chevron" size={18} className="dim" />
@@ -112,7 +112,7 @@ export function Result({ result, selected, onSelect, onDetail, title = null, ext
                       <span className="grow">
                         <span className="opt-name">{r.restroom_name}</span>
                         <span className="cand-sub">
-                          도보 {fmtM(r.walk_min)} · 직선 {fmtDist(r.distance_m)}{facilityTags(r.facility).map((t) => ` · ${t}`).join("")}
+                          도보 {fmtM(r.walk_min)} · {walkDistText(r)}{facilityTags(r.facility).map((t) => ` · ${t}`).join("")}
                         </span>
                       </span>
                       <StatusBadge status={r.open_status} />
@@ -130,6 +130,11 @@ export function Result({ result, selected, onSelect, onDetail, title = null, ext
   );
 }
 
+// 실제 경로면 "걸어서 534m", 아니면 "정류장에서 직선 400m" (직선과 도보 거리를 섞지 않기 위해)
+function walkDistText(r) {
+  return r.walk_basis === "route" ? `걸어서 ${fmtDist(r.walk_m)}` : `정류장에서 직선 ${fmtDist(r.distance_m)}`;
+}
+
 export function useResultMapLayers(map, { result, selected, onSelect, onDetail }) {
   useOverlays(map, () => {
     if (!result) return [];
@@ -144,8 +149,15 @@ export function useResultMapLayers(map, { result, selected, onSelect, onDetail }
       const upto = candidates.filter((c) => c.stops_ahead > 0 && c.stops_ahead <= best.stops_ahead).map((c) => c.stop);
       items.push(line([cur, ...upto], { strokeColor: C.bus, strokeWeight: 6, strokeOpacity: 1 }));
     }
-    // 하차 후 도보 (직선, 점선)
-    const walkLine = (c, color) => c?.restroom && line([c.stop, c.restroom], { strokeColor: color, strokeWeight: 4, strokeStyle: "shortdash", strokeOpacity: 1 });
+    // 하차 후 도보: 실제 경로가 있으면 그 길(실선), 없으면 직선(점선)
+    const walkLine = (c, color) => {
+      const r = c?.restroom;
+      if (!r) return null;
+      const path = r.walk_path?.length > 1 ? [c.stop, ...r.walk_path.map(([latitude, longitude]) => ({ latitude, longitude })), r] : null;
+      return path
+        ? line(path, { strokeColor: color, strokeWeight: 5, strokeOpacity: 0.95 })
+        : line([c.stop, r], { strokeColor: color, strokeWeight: 4, strokeStyle: "shortdash", strokeOpacity: 1 });
+    };
     items.push(walkLine(best, C.walk));
     if (sel && sel !== best) items.push(walkLine(sel, C.ink));
 

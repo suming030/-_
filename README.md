@@ -242,6 +242,18 @@ python scripts/excel_to_json.py "새 엑셀 경로.xlsx"
 - 도착정보의 빈 칸은 `vehId = "0"` 으로 옴 (코드에서 걸러냄)
 - 개발계정은 일일 호출 한도가 있음 → 노선별로 위치 12초 / 도착 20초 캐시
 
+## 실제 도보 경로 (T map 보행자 경로 API)
+
+카카오는 도보 길찾기 API를 공개하지 않아 T map을 씁니다 (`backend/walk_route.py`).
+
+1. https://openapi.sk.com 가입 → 앱 만들기 → **TMAP API** 사용 신청 → 앱 키 복사
+2. `.env`에 `TMAP_APP_KEY=발급받은키` 추가 후 Flask 재시작
+3. 추천할 때 추정 총시간이 짧은 정류장 4곳 × 가까운 화장실 2곳만 실제 경로로 다시 계산해 고릅니다.
+   지도에는 실제 걷는 길이 실선으로, 추정치는 직선 점선으로 표시됩니다.
+
+- 키가 없거나 호출이 실패하면 기존처럼 `직선거리 × 1.3 ÷ 4km/h` 추정치를 씁니다.
+- 키는 서버에서만 씁니다. GitHub Pages(서버 없는 버전)에는 넣지 않으므로 거기선 추정치로 동작합니다.
+
 ## 앱 아이콘
 
 `python scripts/make_icons.py` 한 번으로 PWA(`web/public/icons`), iOS(AppIcon), Android(mipmap 전체 + 적응형 아이콘 배경색) 아이콘을 모두 다시 만듭니다.

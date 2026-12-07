@@ -8,7 +8,8 @@
 ※ 한계 (화면에도 표시)
   - 버스 이동시간: 실시간 버스 위치/도착 API 미연동. 정류장 간 직선거리 x 도로 보정계수 / 평균 속도
     + 정차 시간으로 '추정'한다.
-  - 도보시간: 도보 경로 API 미연동. 직선거리 x 우회 보정계수 / 보행 속도로 '추정'한다.
+  - 도보시간: 기본은 직선거리 x 우회 보정계수 / 보행 속도로 '추정'한다.
+    T map 키가 있으면 유력 후보 몇 곳만 실제 보행자 경로(거리·시간·길)로 바꿔 다시 고른다.
   -> 결과는 '추정 소요시간 기준 추천'이며 실제 최단 도착시간을 보장하지 않는다.
 
 저장소(mock/MySQL)에 의존하지 않고 repo의 공통 메서드만 사용한다.
@@ -29,11 +30,14 @@ EARTH_RADIUS_M = 6370986    # ST_Distance_Sphere 기본값과 동일
 
 DEFAULT_MAX_STOPS = 10
 MAX_MAX_STOPS = 30
+ROUTE_TOP_STOPS = 4         # 실제 도보 경로를 조회할 유력 정류장 수 (추정 총시간 순)
+ROUTE_PER_STOP = 2          # 정류장마다 조회할 화장실 수 (추정 도보 순)
 
-NOTE = ("버스 이동시간은 정류장 간 거리로 추정한 값이고, 도보시간은 직선거리에 우회 보정을 곱한 추정치입니다. "
-        "실시간 버스 위치·도보 경로를 반영하지 않으므로 실제 도착시간과 다를 수 있습니다.")
-NOTE_REALTIME = ("버스 이동시간은 타고 있는 차량의 서울시 실시간 도착예정시간입니다(정보가 없는 정류장은 추정치). "
-                 "도보시간은 직선거리에 우회 보정을 곱한 추정치라 실제와 다를 수 있습니다.")
+NOTE_BUS = "버스 이동시간은 정류장 간 거리로 추정한 값입니다."
+NOTE_BUS_REALTIME = "버스 이동시간은 타고 있는 차량의 서울시 실시간 도착예정시간입니다(정보가 없는 정류장은 추정치)."
+NOTE_WALK = "도보시간은 직선거리에 우회 보정을 곱한 추정치입니다."
+NOTE_WALK_ROUTE = "도보시간은 유력 후보만 T map 실제 보행자 경로로 계산했고, 나머지는 직선거리에 우회 보정을 곱한 추정치입니다."
+NOTE_TAIL = "실제 도착시간과 다를 수 있습니다."
 
 
 def _dist(a, b):
@@ -103,10 +107,11 @@ def upcoming_stops(stops, from_seq, max_stops):
 
 
 def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=500,
-              filters=(), at=None, include_current=False, alternatives=3, eta_by_seq=None):
+              filters=(), at=None, include_current=False, alternatives=3, eta_by_seq=None, walker=None):
     """include_current=True: 버스가 현재 정류장에 정차 중이라 바로 내릴 수 있는 경우 후보에 포함
     eta_by_seq: {stop_sequence: 도착예정 초} — 실시간 API로 확정한 '내 버스'의 정류장별 도착예정시간.
-                있으면 그 정류장의 버스 이동시간을 추정치 대신 이 값으로 쓴다."""
+                있으면 그 정류장의 버스 이동시간을 추정치 대신 이 값으로 쓴다.
+    walker: 실제 도보 경로 조회기(walk_route.TmapWalker). 있으면 유력 후보의 도보를 실제 경로로 바꾼다."""
     eta_by_seq = eta_by_seq or {}
     route = repo.get_route(route_id)
     if route is None:
@@ -146,10 +151,9 @@ def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=50
             walk_m = r["distance_m"] * WALK_DETOUR_FACTOR
             walk_min = walk_m / walk_m_per_min
             options.append({**r, "open_status": status, "walk_m": round(walk_m),
-                            "walk_min": round(walk_min, 1),
+                            "walk_min": round(walk_min, 1), "walk_basis": "estimated",
                             "total_min": round(ride_min + walk_min, 1)})
         options.sort(key=lambda o: o["walk_min"])
-        best_open = next((o for o in options if o["open_status"] == "open"), None)
 
         candidates.append({
             "stop": {k: stop[k] for k in ("stop_sequence", "stop_id", "ars_id", "stop_name",
@@ -161,11 +165,17 @@ def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=50
             "ride_basis": ride_basis,
             "restroom_count": len(options),
             "closed_count": closed,
-            "restroom": options[0] if options else None,       # 도보가 가장 짧은 이용 가능 화장실
-            "restroom_confirmed": best_open,                    # 운영시간이 확인된 곳 중 최단
-            "alternatives": options[1: 1 + alternatives],
-            "total_min": options[0]["total_min"] if options else None,
+            "_options": options,
         })
+
+    walk_routed = _apply_walk_routes(candidates, walker, walk_m_per_min) if walker else 0
+
+    for c in candidates:
+        options = c.pop("_options")
+        c["restroom"] = options[0] if options else None          # 도보가 가장 짧은 이용 가능 화장실
+        c["restroom_confirmed"] = next((o for o in options if o["open_status"] == "open"), None)  # 운영 확인된 곳 중 최단
+        c["alternatives"] = options[1: 1 + alternatives]
+        c["total_min"] = options[0]["total_min"] if options else None
 
     def pick(key):
         pool = [(c[key]["total_min"], c["stops_ahead"], i) for i, c in enumerate(candidates) if c[key]]
@@ -194,10 +204,34 @@ def recommend(repo, route_id, from_seq, max_stops=DEFAULT_MAX_STOPS, radius_m=50
             "bus_speed_kmh": BUS_SPEED_KMH, "bus_dwell_sec": BUS_DWELL_SEC,
             "bus_road_factor": BUS_ROAD_FACTOR, "walk_speed_kmh": WALK_SPEED_KMH,
             "walk_detour_factor": WALK_DETOUR_FACTOR,
-            "note": NOTE_REALTIME if eta_by_seq else NOTE,
+            "walk_route_provider": walker.name if walk_routed else None,
+            "walk_routed_count": walk_routed,
+            "note": " ".join([NOTE_BUS_REALTIME if eta_by_seq else NOTE_BUS,
+                              NOTE_WALK_ROUTE if walk_routed else NOTE_WALK, NOTE_TAIL]),
         },
         "best_index": best_i,
         "best_confirmed_index": best_conf_i,
         "saving_vs_next_stop_min": saving,
         "candidates": candidates,
     }
+
+
+def _apply_walk_routes(candidates, walker, walk_m_per_min):
+    """추정 총시간이 짧은 정류장 몇 곳 x 가까운 화장실 몇 곳만 실제 보행자 경로로 바꾼다.
+    (모든 조합을 조회하면 느리고 API 한도를 금방 쓰므로 승부가 날 만한 곳만)
+    실패한 조합은 추정치를 그대로 둔다. 반환: 실제 경로로 바꾼 개수"""
+    ranked = sorted((c for c in candidates if c["_options"]),
+                    key=lambda c: (c["_options"][0]["total_min"], c["stops_ahead"]))[:ROUTE_TOP_STOPS]
+    targets = [(c, o) for c in ranked for o in c["_options"][:ROUTE_PER_STOP]]
+    results = walker.routes([(c["stop"], o) for c, o in targets])
+    done = 0
+    for (c, o), res in zip(targets, results):
+        if not res:
+            continue
+        walk_min = res["duration_s"] / 60 if res["duration_s"] else res["distance_m"] / walk_m_per_min
+        o.update(walk_m=res["distance_m"], walk_min=round(walk_min, 1), walk_basis="route",
+                 walk_path=res["path"], total_min=round(c["ride_min"] + walk_min, 1))
+        done += 1
+    for c in ranked:
+        c["_options"].sort(key=lambda o: o["walk_min"])
+    return done

@@ -38,7 +38,6 @@ SCHEDULE_ALWAYS = "상시"        # 상시 개방 (00:00~24:00)
 SCHEDULE_UNKNOWN = "미기재"     # 원본 미기재 -> 전처리에서 임의 보완
 SCHEDULE_WEEKDAY = "정시_평일"  # 평일만 운영
 # 전처리 시 미기재 운영시간을 채운 값
-IMPUTED_OPEN, IMPUTED_CLOSE = "09:00", "18:00"
 
 DISTANCE_NOTE = "지구 곡률을 고려한 직선거리(ST_Distance_Sphere 기준)이며, 실제 도보 이동거리와 다릅니다."
 
@@ -97,9 +96,8 @@ def format_hours(row):
 
     # '미기재'는 원본에 운영시간이 없어서 09:00~18:00으로 채운 값 -> 확인된 시간 아님
     is_imputed = schedule_type == SCHEDULE_UNKNOWN
-    # 그 외 09:00~18:00도 전처리 보완값일 가능성이 있으므로 '확인 필요'로 표시
-    may_be_imputed = (not is_imputed and not is_24h
-                      and open_t == IMPUTED_OPEN and close_t == IMPUTED_CLOSE)
+    # 팀 DB 확인 결과 09:00~18:00으로 채운 값은 '미기재' 8곳뿐 -> 나머지 '정시 09:00~18:00'은 실제 운영시간
+    may_be_imputed = False
 
     if is_24h:
         label = "24시간 개방"

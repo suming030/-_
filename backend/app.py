@@ -22,6 +22,7 @@ from backend import formatters as fmt
 from backend import recommend as rec
 from backend import trip_guess as tg
 from backend import realtime_match as rt
+from backend.walk_route import make_walker
 from backend.seoul_bus import BusApiError, FakeProvider, make_provider
 from backend.repositories import get_repository
 
@@ -42,6 +43,7 @@ def create_app():
     repo = get_repository()
     real_provider = make_provider(config.SEOUL_BUS_API_KEY, repo)   # 키 없으면 None
     demo_provider = FakeProvider(repo)                               # 시연 모드 전용 가상 차량
+    walker = make_walker(config.TMAP_APP_KEY)                        # T map 키 없으면 None -> 도보 추정치
 
     def error(status, message):
         return jsonify({"error": message}), status
@@ -56,7 +58,8 @@ def create_app():
 
     @app.get("/api/info")
     def info():
-        return jsonify({**repo.info(), "realtime_bus_api": real_provider is not None})
+        return jsonify({**repo.info(), "realtime_bus_api": real_provider is not None,
+                        "walk_route_api": walker is not None})
 
     @app.get("/api/bus-stops")
     def search_bus_stops():
@@ -171,7 +174,7 @@ def create_app():
             result = rec.recommend(repo, route_id, from_seq, max_stops=max_stops,
                                    radius_m=radius, filters=filters, at=at,
                                    include_current=request.args.get("include_current") in ("1", "true"),
-                                   eta_by_seq=eta)
+                                   eta_by_seq=eta, walker=walker)
         except LookupError as e:
             return error(404, str(e))
         result["distance_note"] = fmt.DISTANCE_NOTE

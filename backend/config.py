@@ -27,6 +27,9 @@ MOCK_DATA_DIR = ROOT / "backend" / "mock_data"
 # 서울시 실시간 버스 API 키 (공공데이터포털 '일반 인증키'). 없으면 위치 추측만 사용.
 SEOUL_BUS_API_KEY = os.getenv("SEOUL_BUS_API_KEY", "").strip()
 
+# T map 보행자 경로 API 키 (SK open API). 없으면 도보시간은 직선거리 x 보정 추정치.
+TMAP_APP_KEY = os.getenv("TMAP_APP_KEY", "").strip()
+
 # 반경 검색 허용 범위 (m)
 DEFAULT_RADIUS = 500
 MIN_RADIUS = 100
