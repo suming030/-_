@@ -24,7 +24,7 @@ import openpyxl
 sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_XLSX = ROOT / "data" / "엔지니어링 DB 기말 전처리 완.xlsx"
+DEFAULT_XLSX = ROOT / "data" / "화장실_버스_DB_최종.xlsx"   # 팀 최종본 (이전: 엔지니어링 DB 기말 전처리 완.xlsx)
 OUT_DIR = ROOT / "backend" / "mock_data"
 
 # 웹 서비스가 사용하는 컬럼 (요청서 3장 기준)
