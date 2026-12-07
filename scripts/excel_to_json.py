@@ -77,10 +77,8 @@ def normalize(col, value):
     return value
 
 
-def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    force = "--force" in sys.argv
-    xlsx = Path(args[0]) if args else DEFAULT_XLSX
+def load(xlsx, force=False):
+    """엑셀 7개 시트를 읽어 {테이블: [행 dict]} 로 돌려준다 (excel_to_sql.py 도 이 함수를 쓴다)."""
     if not xlsx.exists():
         sys.exit(f"[오류] 엑셀 파일을 찾을 수 없습니다: {xlsx}")
 
@@ -117,6 +115,13 @@ def main():
         print("\n".join("  [오류] " + p for p in problems))
         if not force:
             sys.exit("\n변환 중단: 위 문제를 확인하세요. 그래도 진행하려면 --force")
+    return results
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    xlsx = Path(args[0]) if args else DEFAULT_XLSX
+    results = load(xlsx, "--force" in sys.argv)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     meta = {"source_file": xlsx.name, "converted_at": datetime.now().isoformat(timespec="seconds"),

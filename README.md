@@ -211,6 +211,18 @@ python scripts/excel_to_json.py "새 엑셀 경로.xlsx"
 컬럼을 이름으로 읽고, 필요한 컬럼이 빠지면 오류로 알려준다. 변환 후 서버 재시작.
 데이터 값 규칙(상시/미기재/09:00~18:00 보완값)은 `backend/formatters.py` 상단 상수에서 수정.
 
+MySQL 설치 파일도 같은 엑셀로 다시 만든다 (테이블 7개 + CHECK 제약조건 + 뷰 3개 + 데이터):
+
+```bash
+python scripts/excel_to_sql.py "새 엑셀 경로.xlsx"     # -> sql/restroom_bus_db_full.sql
+```
+
+| 뷰 | 용도 |
+|---|---|
+| `v_restroom_detail` | 화장실 기본정보 + 운영시간 + 편의시설 + 변기 수 |
+| `v_route_stop_detail` | 노선별 경유 정류장 (노선명·정류장명·좌표) |
+| `v_restroom_open_status` | 지금 운영 중 / 운영 종료 / 미확인 |
+
 ## 10. 데이터 표시 원칙
 
 - 거리: 직선거리(`ST_Distance_Sphere`)이며 실제 도보거리와 다름을 표시, 실제 경로는 카카오맵 길찾기 링크
